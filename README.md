@@ -1,97 +1,90 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# React Native Offline-First Todo App
 
-# Getting Started
+A robust, secure, and offline-first Task Management application built with React Native CLI.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## 🚀 Features
 
-## Step 1: Start Metro
+### 1. Offline-First Architecture 💾
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+- **Engine:** [WatermelonDB](https://github.com/Nozbe/WatermelonDB) (SQLite based).
+- **Behavior:** All data is persisted locally immediately. The UI is powered by the local database to ensure zero-latency interactions.
+- **Sync:** Bidirectional synchronization logic is implemented in the store, supporting both PUSH (local to server) and PULL (server to local/hydration).
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+### 2. State Management ⚡
 
-```sh
-# Using npm
-npm start
+- **Library:** [Zustand](https://github.com/pmndrs/zustand).
+- **Pattern:** The store handles business logic and acts as the bridge between the UI and the Database. It manages the lifecycle of database subscriptions and triggers synchronization.
 
-# OR using Yarn
-yarn start
-```
+### 3. Hydration & Synchronization 🔄
 
-## Step 2: Build and run your app
+- **Hydration (Pull):** The `hydrateTodos` function fetches data from the backend and performs batch updates to the local database using WatermelonDB's `database.batch` for maximum performance.
+- **On-the-Spot Sync (Push):** Local mutations (Add/Update/Delete) trigger a background synchronization check.
+- **Auto-Sync Triggers:**
+  - **App Foreground:** Automatically syncs when the app is opened or resumed from the background using `AppState`.
+  - **Pull-to-Refresh:** Manual synchronization trigger available in the Dashboard.
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+## 🔒 Security (Jailbreak & Root Detection)
 
-### Android
+To ensure data integrity and prevent unauthorized access on compromised devices, the app includes a dedicated security layer:
 
-```sh
-# Using npm
-npm run android
+- **Detection Engine:** Leverages `jail-monkey` to perform real-time checks for:
+  - Root access (Android) or Jailbreak (iOS).
+  - Use of Mock Locations.
+  - Identification of typical "Compromised" environment flags.
+- **Security Block Screen:**
+  - If the device is detected as compromised, the app's `RootContainer` replaces the `DashboardScreen` with a `SecurityBlockScreen`.
+  - This is enforced at the highest level of the component tree, effectively locking the app and preventing any database interactions or API calls.
 
-# OR using Yarn
-yarn android
-```
+## 🛡️ Error Handling & Crash Resilience
 
-### iOS
+The application is designed to handle failures gracefully without disrupting the user experience:
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+- **Global Exception Handling:**
+  - Integrated `react-native-exception-handler` to catch both **JavaScript-level** exceptions and **Native-level** crashes.
+  - JS errors are intercepted before they reach the Red Box (development) or a silent crash (production).
+- **React Error Boundary:**
+  - A custom `ErrorBoundary` component wraps the entire application. It catches rendering errors, lifecycle method errors, and constructor errors in children components.
+- **Graceful Recovery (Crash Screen):**
+  - Instead of a generic OS "App has stopped" dialog, the user is presented with a branded `CrashScreen`.
+  - **Restart Logic:** Users can trigger an app restart directly from this screen using `react-native-restart`, ensuring they can recover from temporary glitches without manually force-closing the app.
+- **Silent Logging:** Errors are logged to the console (or can be integrated with Sentry/Bugsnag) for developer diagnostics.
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+## 🛠️ Tech Stack
 
-```sh
-bundle install
-```
+- **Framework:** React Native CLI (TypeScript)
+- **Database:** WatermelonDB (SQLite)
+- **State:** Zustand
+- **Network:** Axios + react-native-community/netinfo
+- **UI:** React Native Paper (Material Design 3)
+- **Security:** jail-monkey
+- **Utils:** react-native-restart, react-native-exception-handler
+- **Config:** react-native-config
 
-Then, and every time you update your native dependencies, run:
+## 📂 API Service Layer
 
-```sh
-bundle exec pod install
-```
+The API layer is separated into specialized modules:
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+- `src/services/api.ts`: Axios instance configuration with environment variables.
+- `src/services/endpoints.ts`: Centralized API endpoint constants.
+- `src/services/todoService.ts`: Specialized service for Todo-related network requests.
 
-```sh
-# Using npm
-npm run ios
+## 🌐 Backend Requirements (BE Integration)
 
-# OR using Yarn
-yarn ios
-```
+The app currently uses a placeholder configuration for the API. To fully enable synchronization, the following BE implementations are required:
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+1. **Endpoints:**
+   - `GET /todos`: Should return an array of todo items.
+   - `POST /todos/sync`: Should accept an array of unsynced local todos and return the confirmed/processed items.
+2. **Data Structure:**
+   - The server must provide an `updatedAt` (Unix timestamp) field for each record to handle conflict resolution during hydration.
+   - `isCompleted` maps to boolean status.
+3. **Conflict Resolution:** "Server Wins" strategy based on `updatedAt`.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+## 🏃‍♂️ How to Run
 
-## Step 3: Modify your app
+1. `yarn install`
+2. `npx patch-package` (Applied automatically)
+3. `cd ios && pod install` (iOS only)
+4. `yarn android` or `yarn ios`
 
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+---
